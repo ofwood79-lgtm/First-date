@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sondage – La vibe de la première date</title>
+  <style>
+    :root{
+      --bg:#0f1115; --card:#171a21; --muted:#8b93a7; --text:#e7ecf3; --accent:#7aa2ff; --ok:#4ade80; --warn:#fbbf24;
+      --danger:#fb7185; --border:#252a36;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background:linear-gradient(180deg,#0c0f14, #10141c 40%, #0f1115);
+      color:var(--text);
+      padding:24px;
+    }
+    .container{max-width:880px;margin:0 auto}
+    header{margin:0 0 20px 0}
+    h1{font-size:clamp(22px,4vw,32px);margin:0 0 6px 0}
+    p.lead{color:var(--muted);margin:0 0 14px 0}
+    .panel{
+      background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:16px; padding:16px;
+      backdrop-filter: blur(6px);
+    }
+    .q{
+      padding:14px; border:1px solid var(--border); border-radius:14px; margin:14px 0; background:var(--card);
+    }
+    .q h3{margin:0 0 10px 0; font-size:18px; line-height:1.35}
+    .choices{display:grid; gap:10px}
+    .choice{
+      display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--border); border-radius:12px;
+      cursor:pointer; background:#111521; transition: transform .08s ease, border-color .15s ease, background .15s ease;
+      user-select:none;
+    }
+    .choice:hover{transform:translateY(-1px); border-color:#2d3444}
+    .choice input{appearance:none; width:18px; height:18px; border:2px solid #3b4357; border-radius:50%; display:inline-block; position:relative}
+    .choice input:checked{border-color:var(--accent)}
+    .choice input:checked::after{
+      content:""; position:absolute; inset:3px; background:var(--accent); border-radius:50%;
+    }
+    .choice strong{font-weight:700; letter-spacing:.3px; color:#c7d2fe; min-width:22px}
+    .actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+    button, .secondary{
+      border:none; background:var(--accent); color:#0a0e18; padding:12px 16px; border-radius:12px; font-weight:700; cursor:pointer;
+      transition: filter .15s ease, transform .08s ease;
+    }
+    button:hover{filter:brightness(1.05)}
+    button:active{transform:translateY(1px)}
+    .secondary{background:#202637; color:#dfe7ff; text-decoration:none; border:1px solid #2a3142}
+    .muted{color:var(--muted)}
+    .progress{height:10px; background:#141821; border:1px solid var(--border); border-radius:999px; overflow:hidden; margin:12px 0 2px}
+    .bar{height:100%; width:0%; background:linear-gradient(90deg, #7aa2ff, #9bffd1)}
+    .footer-note{font-size:12px; color:#9aa3b2; margin-top:6px}
+    .pill{
+      display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; border:1px solid #2d3444; background:#111521; color:#cdd6e5; font-size:12px
+    }
+    .result{
+      margin-top:18px; padding:16px; border:1px solid #2a3142; border-radius:14px; background:#121725
+    }
+    .grid-2{display:grid; grid-template-columns:1fr; gap:12px}
+    @media (min-width:780px){ .grid-2{grid-template-columns:1fr 1fr} }
+    .small{font-size:12px}
+    .list{margin:8px 0 0 0; padding-left:18px}
+    .list li{margin:4px 0}
+    .tagA{color:#a5f3fc} .tagB{color:#fde68a} .tagC{color:#fca5a5}
+    .hidden{display:none}
+    .center{text-align:center}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>💫 Sondage — « La vibe de la première date »</h1>
+      <p class="lead">10 questions, 3 choix. Réponds instinctivement — on cherche la vibe, pas un examen.</p>
+      <div class="panel">
+        <div class="progress" aria-label="Progression">
+          <div class="bar" id="bar"></div>
+        </div>
+        <div class="footer-note"><span id="count">0</span>/10 répondues</div>
+      </div>
+    </header>
+
+    <main id="app" class="grid-2"></main>
+
+    <div class="actions">
+      <button id="btnSubmit" disabled>Voir le résumé</button>
+      <a class="secondary" id="btnReset" href="#">Réinitialiser</a>
+      <a class="secondary" id="btnCopy" href="#" title="Copier un lien avec vos réponses">Copier le lien de mes réponses</a>
+      <a class="secondary" id="btnJSON" href="#" download="vibe-reponses.json">Exporter en JSON</a>
+      <span class="pill"><span id="dominantTag">—</span></span>
+    </div>
+
+    <section id="result" class="result hidden" aria-live="polite"></section>
+
+    <footer class="footer-note center" style="margin-top:22px">
+      Tip : partage un lien comme <code>?ans=ABCABCCABA</code> pour pré-remplir.
+    </footer>
+  </div>
+
+<script>
+const QUESTIONS = [
+  { q: "Avant le rendez-vous, ton intuition disait :", a: "Ça va être intéressant", b: "Je ne sais pas trop à quoi m’attendre", c: "J’ai un bon pressentiment" },
+  { q: "À ton arrivée, l’énergie entre vous deux :", a: "Détendue et fluide", b: "Un peu gênée mais charmante", c: "Directement complice" },
+  { q: "Sa présence t’a semblé :", a: "Rassurante", b: "Magnétique", c: "Déstabilisante (dans le bon sens)" },
+  { q: "Le contact physique (main, câlin, etc.) :", a: "Naturel, sans malaise", b: "Un peu hésitant", c: "Très chargé" },
+  { q: "Le moment le plus marquant :", a: "Un rire sincère", b: "Une proximité silencieuse", c: "Le premier baiser" },
+  { q: "Son attitude pendant la soirée :", a: "Attentif et respectueux", b: "Joueur et charmant", c: "Confiant et un peu provocateur" },
+  { q: "L’attirance, tu l’évaluerais à :", a: "Douce mais réelle", b: "Forte et claire", c: "Explosive" },
+  { q: "Le feeling pendant l’intimité (si applicable) :", a: "Un bon mélange de passion et tendresse", b: "Plus connecté que prévu", c: "À explorer encore" },
+  { q: "Ton ressenti après le rendez-vous :", a: "Léger et curieux", b: "Positif, avec envie de plus", c: "Complètement charmée" },
+  { q: "Si tu devais décrire la soirée en un mot :", a: "Vibrante", b: "Naturelle", c: "Surprenante" },
+];
+
+const TAGS = {
+  A: { label: "A = vibe douce & posée", class: "tagA" },
+  B: { label: "B = joueuse & claire", class: "tagB" },
+  C: { label: "C = chimie intense", class: "tagC" },
+};
+
+const app = document.getElementById('app');
+const bar = document.getElementById('bar');
+const countEl = document.getElementById('count');
+const btnSubmit = document.getElementById('btnSubmit');
+const btnReset = document.getElementById('btnReset');
+const btnCopy = document.getElementById('btnCopy');
+const btnJSON = document.getElementById('btnJSON');
+const result = document.getElementById('result');
+const dominantTag = document.getElementById('dominantTag');
+
+function render(){
+  app.innerHTML = '';
+  QUESTIONS.forEach((item, idx) => {
+    const i = idx+1;
+    const wrap = document.createElement('div');
+    wrap.className = 'q';
+    wrap.innerHTML = `
+      <h3>${i}. ${item.q}</h3>
+      <div class="choices" role="group" aria-label="Question ${i}">
+        ${['A','B','C'].map(letter => {
+          const text = letter==='A'?item.a:letter==='B'?item.b:item.c;
+          return `
+          <label class="choice">
+            <input type="radio" name="q${i}" value="${letter}" />
+            <strong>${letter}</strong> <span>${text}</span>
+          </label>`;
+        }).join('')}
+      </div>
+    `;
+    app.appendChild(wrap);
+  });
+}
+
+function getAnswers(){
+  const arr = [];
+  for(let i=1;i<=QUESTIONS.length;i++){
+    const sel = document.querySelector(`input[name="q${i}"]:checked`);
+    arr.push(sel ? sel.value : null);
+  }
+  return arr;
+}
+
+function updateProgress(){
+  const answers = getAnswers();
+  const done = answers.filter(Boolean).length;
+  const pct = (done / QUESTIONS.length) * 100;
+  bar.style.width = pct + '%';
+  countEl.textContent = done;
+  btnSubmit.disabled = done !== QUESTIONS.length;
+  // show dominant tag live (rough hint)
+  const hint = computeProfile(answers.filter(Boolean));
+  dominantTag.innerHTML = hint ? `<span class="${TAGS[hint.dom].class}">${TAGS[hint.dom].label}</span>` : '—';
+}
+
+function computeProfile(answers){
+  const tally = {A:0,B:0,C:0};
+  answers.forEach(v => { if(tally[v]!==undefined) tally[v]++ });
+  const entries = Object.entries(tally).sort((a,b)=>b[1]-a[1]);
+  const dom = entries[0][0];
+  return { tally, dom };
+}
+
+function summarize(answers){
+  const { tally, dom } = computeProfile(answers);
+  const total = answers.length;
+  const pct = k => Math.round((tally[k]/total)*100);
+  const vibeText = {
+    A: "Vibe douce, posée, sécurisante. Ça respire la qualité et le naturel.",
+    B: "Alchimie joueuse et assumée. C’est clair, ça donne envie d’un acte II.",
+    C: "Chimie brute. Ça crépite. À manier avec joie — et deux neurones allumés
